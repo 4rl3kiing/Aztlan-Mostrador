@@ -27,10 +27,20 @@ No incluye voz, teléfono, modelo de lenguaje ni conexión con ningún servicio.
 - Pedidos con fracciones («medio kilo»): el agente pregunta en vez de adivinar.
 - Pruebas adversariales y pruebas automáticas en GitHub Actions.
 
+### Ajustes del 20 de diciembre de 2026, tras una tercera revisión
+
+- Frases para texto a voz con unidad («2 litros de leche entera»).
+- Correcciones en la llamada («mejor solo dos», «cámbiame la leche por un arroz»).
+- Un «sí» solo aparta lo que se acaba de ofrecer.
+- Tope de 25 turnos por llamada.
+- Folios cortos al azar y confirmación con el primer nombre.
+- SECURITY.md.
+
 ## Lo que se construye dentro de cada hackatón, no antes
 
 - **Callin.io (8 al 10 de enero):** el adaptador con Callin.io. Las llaves y créditos se dan en el arranque, y lo que se juzga es el trabajo de las 48 horas.
 - **Twilio (hasta el 25 de enero):** el servidor de Conversation Relay. Necesita la cuenta y el código de acceso.
+- **Con el primer adaptador:** `pyproject.toml` con extras por hackatón (por ejemplo `.[twilio]`) y `.env.example` con los nombres reales de las variables. Hoy no hay dependencias ni variables que documentar.
 - **DeveloperWeek (25 de enero al 11 de febrero):** el panel del dueño, guardar pedidos y avisos en una base de datos, el estado de cada apartado (recogido, cancelado, vencido) y qué datos personales se guardan. Sus reglas no dicen si aceptan código previo.
 - **Nebius (hasta el 11 de marzo):** el intérprete y el detector de fraude con un modelo abierto en Token Factory, con salida en JSON estricto que pasa por la misma validación. Pide una mejora grande y explicada después del 18 de diciembre.
 

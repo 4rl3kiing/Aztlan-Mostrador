@@ -21,9 +21,11 @@ AFIRMAR = re.compile(r"^(si|si por favor|si gracias|andale|va|ok|okey|esta bien|
 SALUDO = re.compile(r"^(hola|bueno|buenas|buenos)\b")
 DESPEDIDA = re.compile(r"\b(adios|hasta luego|bye|gracias)\b")
 FRACCION = re.compile(r"\b(medio|media|cuarto|cuartos)\b")
+MEJOR = re.compile(r"\bmejor\b")
+CAMBIAR = re.compile(r"\bcambi\w*\b.*\bpor\b")
 NOMBRE = re.compile(r"\b(?:soy|me llamo|a nombre de|mi nombre es)\s+([a-z]+(?: [a-z]+){0,3})")
 
-TIPOS = {"agregar", "fraccion", "consultar", "quitar", "ver", "confirmar", "afirmar", "negar",
+TIPOS = {"agregar", "ajustar", "reemplazar", "fraccion", "consultar", "quitar", "ver", "confirmar", "afirmar", "negar",
          "saludo", "despedida", "producto_desconocido", "desconocido"}
 TRANSFERIR = "Eso lo tiene que ver una persona de la tienda. Le paso la llamada, un momento por favor."
 
@@ -51,6 +53,11 @@ def interpretar(texto: str, tienda) -> dict:
             return {"tipo": "quitar", "items": items}
         if FRACCION.search(texto):
             return {"tipo": "fraccion", "items": items}
+        if CAMBIAR.search(texto) and len(items) >= 2:  # «cámbiame la leche por un arroz»
+            return {"tipo": "reemplazar", "items": items}
+        numeros = [n for n in map(numero, palabras) if n]
+        if MEJOR.search(texto) and len(items) == 1 and numeros:  # «tres refrescos, mejor no, solo dos»
+            return {"tipo": "ajustar", "items": [(items[0][0], numeros[-1])]}
         if AGREGAR.search(texto) or (not CONSULTA.search(texto) and any(c for _, c in items)):
             return {"tipo": "agregar", "items": items}
         return {"tipo": "consultar", "items": items}
@@ -77,6 +84,7 @@ class Agente:
         self.nombre = ""
         self.estado = "activo"  # activo | esperando_nombre | transferido | cerrado
         self.no_entendidos = 0
+        self.turnos = 0
         self.folio = ""
 
     def saludar(self) -> Respuesta:
@@ -85,6 +93,9 @@ class Agente:
     def responder(self, texto: str) -> Respuesta:
         if self.estado in ("transferido", "cerrado"):
             return Respuesta("", "ninguna")
+        self.turnos += 1
+        if self.turnos > seguridad.MAX_TURNOS:
+            return self._transferir("llamada demasiado larga", texto)
         normal = normalizar(texto)
         motivo = seguridad.revisar(normal)
         if motivo:
@@ -98,6 +109,8 @@ class Agente:
             self.estado = "activo"  # cambió algo antes de dar su nombre
         if tipo != "desconocido":
             self.no_entendidos = 0
+        if tipo not in ("afirmar", "negar"):  # un «sí» solo vale justo después de «¿Se lo aparto?»
+            self.sugerido = {}
         return getattr(self, "_" + tipo)(items, texto)
 
     def _validar(self, items) -> list:
@@ -127,13 +140,13 @@ class Agente:
             cantidad = cantidad or 1
             disponible = producto.existencias - nuevo.get(producto.clave, 0)
             if disponible <= 0:
-                frases.append(f"De {producto.nombre} ya no nos queda.")
+                frases.append(f"De {producto.dicho} ya no nos queda.")
                 continue
             if cantidad > disponible:
-                frases.append(f"De {producto.nombre} solo me quedan {disponible}, le aparto esas.")
+                frases.append(f"De {producto.dicho} solo me quedan {disponible}, le aparto esas.")
                 cantidad = disponible
             nuevo[producto.clave] = nuevo.get(producto.clave, 0) + cantidad
-            frases.append(f"Anotado: {cantidad} de {producto.nombre}.")
+            frases.append(f"Anotado: {producto.decir(cantidad)}.")
         motivo = seguridad.revisar_pedido(nuevo, self.tienda.total(nuevo))
         if motivo:
             return self._transferir(motivo, texto)
@@ -144,21 +157,45 @@ class Agente:
         frases, self.sugerido = [], {}
         for producto, cantidad in items:
             if producto.existencias <= 0:
-                frases.append(f"De {producto.nombre} no nos queda.")
+                frases.append(f"De {producto.dicho} no nos queda.")
                 continue
-            frases.append(f"Sí hay {producto.nombre}, a {_pesos(producto.precio)} cada {producto.unidad}.")
+            frases.append(f"Sí hay {producto.dicho}, a {_pesos(producto.precio)} cada {producto.unidad}.")
             self.sugerido[producto.clave] = cantidad or 1
         if self.sugerido:
             frases.append("¿Se lo aparto?")
         return Respuesta(" ".join(frases))
 
+    def _ajustar(self, items, texto) -> Respuesta:
+        """Corrige la cantidad en vez de sumarla: «mejor solo dos»."""
+        if len(items) != 1:
+            return self._desconocido(items, texto)
+        producto, cantidad = items[0]
+        anterior = self.pedido.pop(producto.clave, None)
+        respuesta = self._agregar([(producto, cantidad)], texto)
+        if respuesta.accion != "responder" and anterior:
+            self.pedido[producto.clave] = anterior  # un freno no debe borrar lo que ya llevaba
+        return respuesta
+
+    def _reemplazar(self, items, texto) -> Respuesta:
+        """«Cámbiame la leche por un arroz»: quita el primero y anota los demás."""
+        if len(items) < 2:
+            return self._desconocido(items, texto)
+        quitado, _ = items[0]
+        anterior = self.pedido.pop(quitado.clave, None)
+        respuesta = self._agregar(items[1:], texto)
+        if respuesta.accion == "responder" and anterior:
+            respuesta.texto = f"Le quité {quitado.dicho}. " + respuesta.texto
+        elif anterior:
+            self.pedido[quitado.clave] = anterior
+        return respuesta
+
     def _fraccion(self, items, texto) -> Respuesta:
         # shortcut: solo enteros; vender medio kilo pide precios y existencias por fracción.
         self.sugerido = {p.clave: 1 for p, _ in items if p.existencias > 0}
-        nombres = ", ".join(self.tienda.productos[c].nombre for c in self.sugerido)
+        nombres = " y ".join(self.tienda.productos[c].decir(1) for c in self.sugerido)
         if not nombres:
             return Respuesta("De eso ya no nos queda. ¿Busca otra cosa?")
-        return Respuesta(f"Por ahora solo aparto piezas o kilos completos. ¿Le aparto 1 de {nombres}?")
+        return Respuesta(f"Por ahora solo aparto piezas o kilos completos. ¿Le aparto {nombres}?")
 
     def _afirmar(self, items, texto) -> Respuesta:
         if not self.sugerido:
@@ -172,13 +209,13 @@ class Agente:
         frases = []
         for producto, _ in items:
             if self.pedido.pop(producto.clave, None):
-                frases.append(f"Le quité {producto.nombre}.")
+                frases.append(f"Le quité {producto.dicho}.")
             else:
-                frases.append(f"{producto.nombre} no estaba en su pedido.")
+                frases.append(f"{producto.dicho.capitalize()} no estaba en su pedido.")
         return Respuesta(" ".join(frases) + " ¿Algo más?")
 
     def _resumen(self) -> str:
-        lineas = [f"{n} de {self.tienda.productos[c].nombre}" for c, n in self.pedido.items()]
+        lineas = [self.tienda.productos[c].decir(n) for c, n in self.pedido.items()]
         return ", ".join(lineas) + f". Total {_pesos(self.tienda.total(self.pedido))}"
 
     def _ver(self, items, texto) -> Respuesta:
@@ -210,7 +247,8 @@ class Agente:
         except ValueError as error:
             return self._transferir(str(error), texto)
         self.estado, self.folio = "cerrado", pedido.folio
-        return Respuesta(f"Listo, {self.nombre}. Su pedido {pedido.folio} queda apartado: {self._resumen()}. "
+        primer_nombre = self.nombre.split()[0]  # en voz alta basta el primer nombre
+        return Respuesta(f"Listo, {primer_nombre}. Su pedido {pedido.folio} queda apartado: {self._resumen()}. "
                          "Lo paga al recogerlo en la tienda. Gracias por llamar.", "apartar")
 
     def _saludo(self, items, texto) -> Respuesta:

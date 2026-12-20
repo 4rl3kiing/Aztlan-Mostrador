@@ -3,6 +3,7 @@
 shortcut: todo vive en memoria; el panel del dueño (DeveloperWeek) necesitará guardarlo en disco.
 """
 import json
+import secrets
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -18,6 +19,12 @@ class Producto:
     precio: float
     existencias: int
     unidad: str
+    dicho: str = ""  # cómo se dice en voz alta: «leche entera»
+
+    def decir(self, cantidad: int) -> str:
+        """«2 litros de leche entera»: lo que lee el texto a voz."""
+        unidad = self.unidad if cantidad == 1 else self.unidad + "s"
+        return f"{cantidad} {unidad} de {self.dicho or self.nombre}"
 
 
 @dataclass
@@ -95,9 +102,20 @@ class Tienda:
                 raise ValueError("las existencias cambiaron durante la llamada")
         for clave, cant in lineas.items():
             self.productos[clave].existencias -= cant
-        pedido = Pedido(f"P{len(self.pedidos) + 1:04d}", nombre, telefono, dict(lineas), self.total(lineas))
+        pedido = Pedido(self._folio(), nombre, telefono, dict(lineas), self.total(lineas))
         self.pedidos.append(pedido)
         return pedido
+
+    def _folio(self) -> str:
+        """Clave corta al azar: no deja adivinar cuántos pedidos hay ni el de otro cliente.
+
+        Sin 0/O ni 1/I para que se entienda por teléfono.
+        """
+        usados = {p.folio for p in self.pedidos}
+        while True:
+            folio = "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(4))
+            if folio not in usados:
+                return folio
 
     def alertar(self, motivo: str, texto: str, telefono: str) -> Alerta:
         alerta = Alerta(motivo, texto, telefono)
