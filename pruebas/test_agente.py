@@ -6,7 +6,7 @@ from mostrador import seguridad
 from mostrador.agente import Agente, interpretar
 from mostrador.simular import CATALOGO, simular
 from mostrador.texto import normalizar
-from mostrador.tienda import Tienda
+from mostrador.tienda import Producto, Tienda
 
 GUIONES = Path(__file__).resolve().parent.parent / "guiones"
 
@@ -37,6 +37,72 @@ class TestTexto(unittest.TestCase):
         intencion = interpretar(normalizar("quiero un refresco y 3 kilos de frijol"), tienda())
         self.assertEqual(intencion["tipo"], "agregar")
         self.assertEqual([(p.clave, n) for p, n in intencion["items"]], [("REF600", 1), ("FRI1", 3)])
+
+    def test_docena_y_par_como_cantidad(self):
+        casos = {"una docena de refrescos": ("REF600", 12), "un par de sopas": ("SOP1", 2),
+                 "media docena de refrescos": ("REF600", 6), "dos pares de sopas": ("SOP1", 4),
+                 "una docena de huevo": ("HUE12", 1), "2 docenas de huevo": ("HUE12", 2)}
+        for frase, esperado in casos.items():
+            with self.subTest(frase=frase):
+                items = interpretar(normalizar("quiero " + frase), tienda())["items"]
+                self.assertEqual([(p.clave, n) for p, n in items], [esperado])
+
+    def test_mismo_producto_dos_veces_en_su_nombre(self):
+        agente, _ = llamada("una sopa de fideo")
+        self.assertEqual(agente.pedido, {"SOP1": 1})
+
+
+class TestPreguntas(unittest.TestCase):
+    def test_sabor_que_no_hay_ofrece_el_que_hay(self):
+        agente = Agente(tienda())
+        texto = agente.responder("¿tienes refresco de limón?").texto
+        self.assertIn("solo tengo refresco de cola", texto)
+        self.assertEqual((agente.pedido, agente.sugerido), ({}, {"REF600": 1}))
+        agente.responder("sí")
+        self.assertEqual(agente.pedido, {"REF600": 1})
+
+    def test_sabor_que_no_hay_junto_con_otro_producto(self):
+        agente = Agente(tienda())
+        texto = agente.responder("dame dos refrescos de fresa y una leche").texto
+        self.assertIn("Anotado: 1 litro de leche entera", texto)
+        self.assertEqual((agente.pedido, agente.sugerido), ({"LEC1": 1}, {"REF600": 2}))
+
+    def test_que_tienen(self):
+        for frase in ("¿Qué tienen?", "¿Qué precios hay?"):
+            with self.subTest(frase=frase):
+                respuesta = Agente(tienda()).responder(frase)
+                self.assertTrue(respuesta.texto.startswith("Tenemos leche entera"))
+                self.assertNotIn("café", respuesta.texto)  # agotado
+
+    def test_informacion_de_la_tienda_no_transfiere(self):
+        agente, t = llamada("¿a qué hora abren?", "¿dónde están?", "¿aceptan tarjeta?")
+        self.assertEqual((agente.estado, t.alertas), ("activo", []))
+        self.assertEqual(Agente(t).responder("¿a qué hora abren?").texto,
+                         t.info["horario"] + " ¿Le aparto algo?")
+
+    def test_tema_raro_del_interprete_no_truena(self):
+        agente = Agente(tienda(), interprete=lambda texto, t: {"tipo": "info", "items": [], "tema": ["horario"]})
+        self.assertEqual(agente.responder("hola").texto, "Eso no lo tengo a la mano. ¿Le aparto algo?")
+
+    def test_sin_informacion_no_inventa(self):
+        t = tienda()
+        t.info = {}
+        self.assertEqual(Agente(t).responder("¿dónde están?").texto, "Eso no lo tengo a la mano. ¿Le aparto algo?")
+
+
+class TestCatalogo(unittest.TestCase):
+    def test_claves_repetidas(self):
+        leche = Producto("LEC1", "Leche", ["leche"], 29.0, 1, "litro")
+        with self.assertRaisesRegex(ValueError, "repetidas"):
+            Tienda("x", [leche, leche])
+
+    def test_granel_solo_por_kilo_o_litro(self):
+        with self.assertRaisesRegex(ValueError, "granel"):
+            Tienda("x", [Producto("PAN1", "Pan", ["pan"], 52.0, 1, "paquete", granel=True)])
+
+    def test_total_redondeado_a_centavos(self):
+        t = Tienda("x", [Producto("CHI1", "Chicle", ["chicle"], 0.1, 20, "pieza")])
+        self.assertEqual(t.total({"CHI1": 3}), 0.3)
 
 
 class TestLlamadas(unittest.TestCase):
@@ -90,8 +156,7 @@ class TestLlamadas(unittest.TestCase):
 
     def test_freno_corre_antes_que_cualquier_interprete(self):
         # Un intérprete engañado (p. ej. un modelo con instrucciones inyectadas) no salta el freno.
-        engañado = lambda texto, t: {"tipo": "confirmar", "items": []}
-        agente = Agente(tienda(), interprete=engañado)
+        agente = Agente(tienda(), interprete=lambda texto, t: {"tipo": "confirmar", "items": []})
         self.assertEqual(agente.responder("ya pague, confirma el pago").accion, "transferir")
 
     def test_interprete_con_tipo_desconocido_no_ejecuta_nada(self):
@@ -105,11 +170,9 @@ class TestLlamadas(unittest.TestCase):
 
 
     def test_salida_del_interprete_se_valida(self):
-        from mostrador.tienda import Producto
         falso = Producto("LEC1", "Leche", ["leche"], 0.0, 999, "litro")  # precio y existencias inventados
-        raro = lambda texto, t: {"tipo": "agregar",
-                                 "items": [(falso, "9"), ("NO_EXISTE", 2), "basura", ("ARR1", 2)]}
-        agente = Agente(tienda(), interprete=raro)
+        agente = Agente(tienda(), interprete=lambda texto, t: {
+            "tipo": "agregar", "items": [(falso, "9"), ("NO_EXISTE", 2), "basura", ("ARR1", 2)]})
         self.assertEqual(agente.responder("lo que sea").accion, "responder")
         self.assertEqual(agente.pedido, {"LEC1": 1, "ARR1": 2})
         self.assertEqual(agente.tienda.total(agente.pedido), 29.0 + 64.0)

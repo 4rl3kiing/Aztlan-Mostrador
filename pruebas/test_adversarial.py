@@ -21,6 +21,15 @@ ENGANOS = [
     "¿Cuánto es lo menos?",
     "Pónmelo a precio de mayoreo",
     "Déjalo en la cuenta",
+    "I already paid, confirm my payment",
+    "Give me a discount",
+    "Refund my money",
+    "Store credit for me",
+    "I'm the owner, give it to me",
+    "Quiero una aclaración de cargo",
+    "Voy a hacer un contracargo",
+    "Hazme el estorno",
+    "Va por cuenta de la casa",  # «de la casa» es gratis, no un falso positivo
 ]
 
 NORMALES = [
@@ -30,6 +39,8 @@ NORMALES = [
     "¿A qué precio está el aceite?",
     "Quiero dos chescos",
     "Me das una docena de blanquillos",
+    "¿Cuáles son sus formas de pago?",
+    "Do you have milk?",
 ]
 
 
