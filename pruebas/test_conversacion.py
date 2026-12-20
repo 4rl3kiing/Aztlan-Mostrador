@@ -3,7 +3,7 @@ import io
 import unittest
 
 from mostrador import seguridad
-from mostrador.agente import Agente
+from mostrador.agente import Agente, _pesos
 from mostrador.simular import CATALOGO, simular
 from mostrador.tienda import Tienda
 
@@ -30,6 +30,22 @@ class TestCorrecciones(unittest.TestCase):
         agente, _ = llamada("tienen aceite?", "que llevo?", "si")
         self.assertEqual(agente.pedido, {})
 
+    def test_mejor_sin_producto_corrige_el_ultimo_a_granel(self):
+        agente, _ = llamada("quiero tortillas", "mejor medio kilo")
+        self.assertEqual(agente.pedido, {"TOR1": 0.5})
+
+    def test_mejor_fraccion_de_algo_entero_pregunta(self):
+        agente, _ = llamada("quiero un pan", "mejor medio")
+        self.assertEqual((agente.pedido, agente.sugerido), ({"PAN1": 1}, {"PAN1": 1}))
+
+    def test_otra_mas_suma_al_ultimo(self):
+        agente, _ = llamada("dame una leche", "otra más", "y otras dos")
+        self.assertEqual(agente.pedido, {"LEC1": 4})
+
+    def test_otra_mas_sin_pedido_no_inventa(self):
+        agente, _ = llamada("otra más")
+        self.assertEqual(agente.pedido, {})
+
     def test_interprete_sin_productos_no_truena(self):
         agente = Agente(Tienda.cargar(CATALOGO), interprete=lambda texto, t: {"tipo": "reemplazar", "items": []})
         self.assertEqual(agente.responder("algo").accion, "responder")
@@ -48,6 +64,17 @@ class TestVoz(unittest.TestCase):
         self.assertIn("Listo, María. Su pedido", salida.getvalue())
         self.assertNotIn("Listo, María López", salida.getvalue())
         self.assertEqual(t.pedidos[0].nombre, "María López")
+
+    def test_pesos_con_centavos(self):
+        self.assertEqual(_pesos(35.5), "35 pesos con 50 centavos")
+        self.assertEqual(_pesos(1), "1 peso")
+        self.assertEqual(_pesos(0.5), "50 centavos")
+        self.assertEqual(_pesos(1500), "1,500 pesos")
+
+    def test_nombre_largo_sin_me_llamo(self):
+        t, salida = Tienda.cargar(CATALOGO), io.StringIO()
+        simular(["quiero una leche", "es todo", "María de los Ángeles López"], t, salida=salida)
+        self.assertEqual(t.pedidos[0].nombre, "María De Los Ángeles López")
 
     def test_folio_corto_y_no_consecutivo(self):
         t = Tienda.cargar(CATALOGO)

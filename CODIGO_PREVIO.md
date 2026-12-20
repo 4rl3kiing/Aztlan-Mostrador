@@ -48,6 +48,16 @@ No incluye voz, teléfono, modelo de lenguaje ni conexión con ningún servicio.
 - Catálogo de ejemplo de 21 productos y dos guiones nuevos (producto agotado, cambios de opinión).
 - Quitar o cambiar «el jabón» actúa sobre el que lleva el pedido.
 
+### Ajustes del 20 de diciembre de 2026, tras una sexta revisión
+
+- Cantidades con «docena» y «par», «otra más» y «mejor medio kilo» sobre el último producto anotado.
+- Sabores o tamaños que no hay («refresco de limón»): se ofrece el que hay.
+- Preguntas por los productos («¿qué tienen?») y por horario, dirección y formas de pago (bloque `info` del catálogo).
+- Nombres de hasta 6 palabras al apartar.
+- Freno: fraude en inglés, aclaraciones de cargo y contracargos, «por cuenta de la casa».
+- Catálogo validado al cargar, totales redondeados a centavos y montos dichos como «35 pesos con 50 centavos».
+- Pruebas de propiedad con semilla fija; revisión de código, cobertura y Python 3.14 en GitHub Actions.
+
 ## Lo que se construye dentro de cada hackatón, no antes
 
 - **Callin.io (8 al 10 de enero):** el adaptador con Callin.io. Las llaves y créditos se dan en el arranque, y lo que se juzga es el trabajo de las 48 horas.

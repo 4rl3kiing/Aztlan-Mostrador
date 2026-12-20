@@ -17,7 +17,7 @@ class Producto:
     nombre: str
     nombres: list
     precio: float
-    existencias: int
+    existencias: int | float  # piezas enteras; a granel, kilos con cuartos (10.5)
     unidad: str
     dicho: str = ""  # cómo se dice en voz alta: «leche entera»
     granel: bool = False  # se vende por cuartos de kilo: «medio kilo de frijol»
@@ -68,9 +68,17 @@ def _variantes(nombre: str):
 
 
 class Tienda:
-    def __init__(self, nombre: str, productos: list):
+    def __init__(self, nombre: str, productos: list, info: dict | None = None):
+        claves = [p.clave for p in productos]
+        repetidas = sorted({c for c in claves if claves.count(c) > 1})
+        if repetidas:
+            raise ValueError(f"claves repetidas en el catálogo: {', '.join(repetidas)}")
+        for p in productos:
+            if p.granel and p.unidad not in ("kilo", "litro"):
+                raise ValueError(f"{p.clave}: a granel solo se vende por kilo o litro, no por {p.unidad}")
         self.nombre = nombre
         self.productos = {p.clave: p for p in productos}
+        self.info = {tema: str(texto) for tema, texto in (info or {}).items()}  # horario, direccion, pagos
         self.pedidos: list[Pedido] = []
         self.alertas: list[Alerta] = []
         # (palabras del nombre, clave), del nombre más largo al más corto
@@ -83,13 +91,14 @@ class Tienda:
     def cargar(cls, ruta: str) -> "Tienda":
         with open(ruta, encoding="utf-8") as f:
             datos = json.load(f)
-        return cls(datos["tienda"], [Producto(**p) for p in datos["productos"]])
+        return cls(datos["tienda"], [Producto(**p) for p in datos["productos"]], datos.get("info"))
 
-    def buscar(self, palabras: list) -> list:
+    def buscar(self, palabras: list, con_largo: bool = False) -> list:
         """Productos mencionados en una frase ya normalizada y partida en palabras.
 
         Devuelve [(producto, índice de la primera palabra)], sin solapes: gana el nombre más largo.
         Si el mismo nombre es de varios productos («jabón»), salen todos con el mismo índice.
+        Con `con_largo` devuelve también cuántas palabras ocupa el nombre: (producto, índice, largo).
         """
         usadas, tomados, encontrados = set(), {}, []
         for nombre, clave in self._nombres:
@@ -101,12 +110,14 @@ class Tienda:
                 if not tramo & usadas or tomados.get((i, n)) == nombre:
                     usadas |= tramo
                     tomados[(i, n)] = nombre
-                    if (self.productos[clave], i) not in encontrados:
-                        encontrados.append((self.productos[clave], i))
-        return sorted(encontrados, key=lambda par: par[1])
+                    if all(e[:2] != (self.productos[clave], i) for e in encontrados):
+                        encontrados.append((self.productos[clave], i, n))
+        encontrados.sort(key=lambda e: e[1])
+        return encontrados if con_largo else [e[:2] for e in encontrados]
 
     def total(self, lineas: dict) -> float:
-        return sum(self.productos[c].precio * cant for c, cant in lineas.items())
+        # Redondeo a centavos: sumar cuartos y precios con decimales deja restos de coma flotante.
+        return round(sum(self.productos[c].precio * cant for c, cant in lineas.items()), 2)
 
     def apartar(self, lineas: dict, nombre: str, telefono: str) -> Pedido:
         """Aparta el pedido y descuenta existencias. Falla sin tocar nada si algo no cuadra.

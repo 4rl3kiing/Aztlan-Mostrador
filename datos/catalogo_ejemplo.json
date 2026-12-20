@@ -1,5 +1,10 @@
 {
   "tienda": "Abarrotes La Esquina (ejemplo)",
+  "info": {
+    "horario": "Abrimos de lunes a sábado de 8 de la mañana a 9 de la noche, y el domingo de 9 a 3.",
+    "direccion": "Estamos en la calle Ejemplo 123, esquina con Muestra (dirección de ejemplo).",
+    "pagos": "Se paga al recoger el pedido, en efectivo o con tarjeta."
+  },
   "productos": [
     {"clave": "LEC1", "nombre": "Leche entera 1 litro", "dicho": "leche entera", "nombres": ["leche", "leche entera"], "precio": 29.0, "existencias": 24, "unidad": "litro"},
     {"clave": "HUE12", "nombre": "Huevo blanco, docena", "dicho": "huevo blanco", "nombres": ["huevo", "docena de huevo", "blanquillo"], "precio": 42.0, "existencias": 10, "unidad": "docena"},
