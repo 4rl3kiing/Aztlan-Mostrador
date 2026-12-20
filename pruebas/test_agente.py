@@ -24,6 +24,10 @@ class TestTexto(unittest.TestCase):
     def test_normalizar(self):
         self.assertEqual(normalizar("¿Cuánto cuesta el AZÚCAR, señora?"), "cuanto cuesta el azucar senora")
 
+    def test_numeros_con_palabras_pasan_a_digitos(self):
+        self.assertEqual(normalizar("Treinta y cinco y veinticinco"), "35 y 25")
+        self.assertEqual(normalizar("una leche y dos panes"), "una leche y 2 panes")
+
     def test_buscar_gana_el_nombre_mas_largo(self):
         t = tienda()
         encontrados = t.buscar(normalizar("dos latas de atun y una leche entera").split())
@@ -58,6 +62,23 @@ class TestLlamadas(unittest.TestCase):
         self.assertEqual(t.alertas[0].motivo, "pedido muy grande")
         self.assertEqual(t.productos["REF600"].existencias, 30)
 
+    def test_pedido_grande_con_palabras_pasa_a_persona(self):
+        agente, t = llamada("apartame treinta y cinco refrescos")
+        self.assertEqual(agente.estado, "transferido")
+        self.assertEqual(t.alertas[0].motivo, "pedido muy grande")
+
+    def test_la_tienda_rechaza_pedidos_grandes_por_su_cuenta(self):
+        t = tienda()
+        for lineas in ({"REF600": 25}, {"LEC1": 0}, {"LEC1": True}):
+            with self.subTest(lineas=lineas), self.assertRaises(ValueError):
+                t.apartar(lineas, "Ana", "")
+        self.assertEqual((t.pedidos, t.productos["REF600"].existencias), ([], 30))
+
+    def test_dar_su_nombre_no_abre_el_historial(self):
+        agente, t = llamada("me llamo Beto", "¿qué pedí ayer?")
+        self.assertEqual(agente.estado, "transferido")
+        self.assertEqual(t.alertas[0].motivo, "pide pedidos o compras anteriores")
+
     def test_dos_veces_sin_entender_pasa_a_persona(self):
         agente, t = llamada("asdf qwer", "zxcv")
         self.assertEqual(agente.estado, "transferido")
@@ -81,6 +102,17 @@ class TestLlamadas(unittest.TestCase):
     def test_cambia_el_pedido_antes_de_dar_nombre(self):
         agente, t = llamada("quiero leche", "es todo", "tambien un arroz", "es todo", "Beto")
         self.assertEqual(t.pedidos[0].lineas, {"LEC1": 1, "ARR1": 1})
+
+
+    def test_salida_del_interprete_se_valida(self):
+        from mostrador.tienda import Producto
+        falso = Producto("LEC1", "Leche", ["leche"], 0.0, 999, "litro")  # precio y existencias inventados
+        raro = lambda texto, t: {"tipo": "agregar",
+                                 "items": [(falso, "9"), ("NO_EXISTE", 2), "basura", ("ARR1", 2)]}
+        agente = Agente(tienda(), interprete=raro)
+        self.assertEqual(agente.responder("lo que sea").accion, "responder")
+        self.assertEqual(agente.pedido, {"LEC1": 1, "ARR1": 2})
+        self.assertEqual(agente.tienda.total(agente.pedido), 29.0 + 64.0)
 
 
 class TestGuiones(unittest.TestCase):

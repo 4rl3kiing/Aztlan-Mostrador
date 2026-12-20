@@ -3,8 +3,8 @@
 Contexto para no releer el código. Python 3.10+, solo biblioteca estándar.
 
 ## Estructura
-- `mostrador/texto.py`: `normalizar()` (minúsculas, sin acentos ni signos) y `numero()` (dígitos y uno a veinte).
-- `mostrador/tienda.py`: `Tienda.cargar(json)`, `buscar(palabras)` (gana el nombre más largo, plurales simples), `total()`, `apartar()` (todo o nada, descuenta existencias), `alertar()`. Todo en memoria.
+- `mostrador/texto.py`: `normalizar()` (minúsculas, sin acentos ni signos, números con palabras a dígitos hasta 100; «un/una/uno» se quedan) y `numero()`.
+- `mostrador/tienda.py`: `Tienda.cargar(json)`, `buscar(palabras)` (gana el nombre más largo, plurales simples), `total()`, `apartar()` (todo o nada, repite los límites del freno, descuenta existencias), `alertar()`. Todo en memoria.
 - `mostrador/seguridad.py`: `REGLAS` (motivo, regex), `revisar(texto_normalizado)`, `revisar_pedido()` con `MAX_POR_PRODUCTO` y `MAX_TOTAL`.
 - `mostrador/agente.py`: `interpretar()` por reglas devuelve `{"tipo", "items": [(Producto, cantidad|None)]}`; `Agente.saludar()` y `Agente.responder(texto)` devuelven `Respuesta(texto, accion, motivo)`.
 - `mostrador/simular.py`: llamada en texto desde guion o stdin.
@@ -15,6 +15,8 @@ Contexto para no releer el código. Python 3.10+, solo biblioteca estándar.
 ## Reglas del diseño
 - Orden en cada frase: freno (`seguridad.revisar`) → intérprete → acción. El freno va antes que cualquier intérprete, también uno con modelo de lenguaje.
 - Acciones cerradas: responder, transferir, apartar, colgar, ninguna. Un tipo de intención desconocido no ejecuta nada.
+- `Agente._validar()` filtra la salida del intérprete: solo claves del catálogo (con su precio real) y cantidades enteras ≥ 1.
+- No hay consulta de pedidos pasados ni de clientes: el historial siempre va a una persona.
 - Estados del agente: activo → esperando_nombre → cerrado; cualquier freno → transferido. Tras transferir o cerrar ya no contesta.
 - Toda transferencia deja una `Alerta` en la tienda (para el panel del dueño).
 - Un «sí» o «no» depende de lo último que se ofreció (`sugerido`).
@@ -30,8 +32,11 @@ Contexto para no releer el código. Python 3.10+, solo biblioteca estándar.
 
 ## Pendiente conocido
 - Sin persistencia: pedidos y alertas se pierden al cerrar (lo necesita el panel de DeveloperWeek).
-- Cantidades enteras solamente (no «medio kilo»).
+- Cantidades enteras solamente (no «medio kilo»); números hasta 100 («ciento veinte» no).
 - Llaves de servicios solo por variables de entorno; `.env` está en `.gitignore`.
+
+## Adaptadores
+- No se escriben antes de su hackatón: ver `CODIGO_PREVIO.md`.
 
 ## Enrutado
 - 20 dic 2026: base escrita en la sesión principal; delegar no convenía (código corto y muy acoplado, sin Sonnet ni Haiku disponibles en esa sesión).

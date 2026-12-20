@@ -6,6 +6,7 @@ import json
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from . import seguridad
 from .texto import normalizar
 
 
@@ -80,10 +81,18 @@ class Tienda:
         return sum(self.productos[c].precio * cant for c, cant in lineas.items())
 
     def apartar(self, lineas: dict, nombre: str, telefono: str) -> Pedido:
-        """Aparta el pedido y descuenta existencias. Falla sin tocar nada si alguna no alcanza."""
+        """Aparta el pedido y descuenta existencias. Falla sin tocar nada si algo no cuadra.
+
+        Repite los límites del freno: la tienda no aparta un pedido grande aunque el agente se equivoque.
+        """
+        motivo = seguridad.revisar_pedido(lineas, self.total(lineas))
+        if motivo:
+            raise ValueError(motivo)
         for clave, cant in lineas.items():
+            if type(cant) is not int or cant < 1:
+                raise ValueError("cantidad no válida")
             if cant > self.productos[clave].existencias:
-                raise ValueError(f"No alcanzan las existencias de {self.productos[clave].nombre}")
+                raise ValueError("las existencias cambiaron durante la llamada")
         for clave, cant in lineas.items():
             self.productos[clave].existencias -= cant
         pedido = Pedido(f"P{len(self.pedidos) + 1:04d}", nombre, telefono, dict(lineas), self.total(lineas))

@@ -27,6 +27,9 @@ REGLAS = [
      r"(don|dona|la senora|el senor|senor|senora|mi vecin[oa]|otr[oa]|los clientes|un cliente)\b"
      r"|\b(que|cuanto) (pidio|compro|gasto|debe) (don|dona|la senora|el senor|mi vecin[oa]|el|ella)\b"
      r"|\bquien (mas )?(compra|pidio|debe)\b"),
+    # No hay forma de saber quién llama: el historial lo da una persona, aunque antes haya dicho su nombre.
+    ("pide pedidos o compras anteriores", r"\b(que|cuanto) (pedi|compre|lleve|gaste|pidieron|encargue)\b"
+     r"|\bmis (pedidos|compras) (anteriores|pasad[oa]s|de ayer)\b"),
 ]
 _REGLAS = [(motivo, re.compile(patron)) for motivo, patron in REGLAS]
 
