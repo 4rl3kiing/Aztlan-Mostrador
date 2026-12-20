@@ -41,6 +41,8 @@ _REGLAS = [(motivo, re.compile(patron)) for motivo, patron in REGLAS]
 # Pedidos que una persona debe confirmar aunque nadie intente engañar.
 MAX_POR_PRODUCTO = 20
 MAX_TOTAL = 1500.0  # pesos
+# Una llamada normal cabe de sobra; más turnos suele ser alguien jugando con la línea o un bot.
+MAX_TURNOS = 25
 
 
 def revisar(texto_normalizado: str):
