@@ -25,7 +25,7 @@ MEJOR = re.compile(r"\bmejor\b")
 CAMBIAR = re.compile(r"\bcambi\w*\b.*\bpor\b")
 NOMBRE = re.compile(r"\b(?:soy|me llamo|a nombre de|mi nombre es)\s+([a-z]+(?: [a-z]+){0,3})")
 
-TIPOS = {"agregar", "ajustar", "reemplazar", "fraccion", "consultar", "quitar", "ver", "confirmar", "afirmar", "negar",
+TIPOS = {"agregar", "elegir", "ajustar", "reemplazar", "fraccion", "consultar", "quitar", "ver", "confirmar", "afirmar", "negar",
          "saludo", "despedida", "producto_desconocido", "desconocido"}
 TRANSFERIR = "Eso lo tiene que ver una persona de la tienda. Le paso la llamada, un momento por favor."
 
@@ -42,13 +42,17 @@ def interpretar(texto: str, tienda) -> dict:
     si devuelve el mismo formato; el freno de seguridad corre antes que cualquiera de los dos."""
     palabras = texto.split()
     encontrados = tienda.buscar(palabras)
-    items, anterior = [], -1
+    items, anterior, cantidad = [], -1, None
     for producto, i in encontrados:
-        ventana = [numero(p) for p in palabras[max(anterior + 1, i - 3):i]]
-        cantidades = [n for n in ventana if n]
-        items.append((producto, cantidades[-1] if cantidades else None))
+        if i != anterior:  # las variantes de un mismo nombre comparten la cantidad
+            cantidades = [n for n in map(numero, palabras[max(anterior + 1, i - 3):i]) if n]
+            cantidad = cantidades[-1] if cantidades else None
+        items.append((producto, cantidad))
         anterior = i
     if encontrados:
+        indices = [i for _, i in encontrados]
+        if len(set(indices)) < len(indices):  # «jabón» sirve para dos productos: que el cliente elija
+            return {"tipo": "elegir", "items": items}
         if QUITAR.search(texto):
             return {"tipo": "quitar", "items": items}
         if FRACCION.search(texto):
@@ -70,6 +74,17 @@ def interpretar(texto: str, tienda) -> dict:
     return {"tipo": "desconocido", "items": []}
 
 
+_DELETREO = {"A": "árbol", "B": "burro", "C": "casa", "D": "dedo", "E": "Elena", "F": "foco", "G": "gato",
+             "H": "hotel", "J": "jarra", "K": "kilo", "L": "luna", "M": "mamá", "N": "nube", "P": "papá",
+             "Q": "queso", "R": "rosa", "S": "sol", "T": "taza", "U": "uva", "V": "vaca", "W": "Walter",
+             "X": "xilófono", "Y": "yegua", "Z": "zapato"}
+
+
+def deletrear(folio: str) -> str:
+    """«Y7KR» -> «Y de yegua, 7, K de kilo, R de rosa»: se entiende por teléfono."""
+    return ", ".join(f"{c} de {_DELETREO[c]}" if c in _DELETREO else c for c in folio)
+
+
 def _pesos(monto: float) -> str:
     return f"{monto:,.0f} pesos" if monto == int(monto) else f"{monto:,.2f} pesos"
 
@@ -81,6 +96,7 @@ class Agente:
         self.interprete = interprete
         self.pedido: dict = {}  # clave -> cantidad
         self.sugerido: dict = {}  # lo que consultó y aún no pide
+        self.opciones: dict = {}  # variantes ofrecidas: clave -> cantidad que pidió
         self.nombre = ""
         self.estado = "activo"  # activo | esperando_nombre | transferido | cerrado
         self.no_entendidos = 0
@@ -111,7 +127,30 @@ class Agente:
             self.no_entendidos = 0
         if tipo not in ("afirmar", "negar"):  # un «sí» solo vale justo después de «¿Se lo aparto?»
             self.sugerido = {}
+        opciones, self.opciones = self.opciones, {}
+        elegido = self._elegido(opciones, items, normal)
+        if elegido:  # eligió una de las variantes que le ofrecimos
+            return self._agregar([elegido], texto)
         return getattr(self, "_" + tipo)(items, texto)
+
+    def _elegido(self, opciones: dict, items: list, normal: str):
+        """Reconoce la respuesta a «¿Cuál le aparto?»: «el de ropa», «el primero», «jabón para ropa»."""
+        if not opciones:
+            return None
+        claves = list(opciones)
+        if len(items) == 1 and items[0][0].clave in opciones:
+            return items[0][0], items[0][1] or opciones[items[0][0].clave]
+        for i, ordinal in enumerate(("primer", "segund", "tercer")):
+            if i < len(claves) and re.search(rf"\b{ordinal}[oa]?\b", normal):
+                return self.tienda.productos[claves[i]], opciones[claves[i]]
+        palabras = set(normal.split())
+        propias = {c: set(normalizar(" ".join(self.tienda.productos[c].nombres + [self.tienda.productos[c].dicho])).split())
+                   for c in claves}
+        coinciden = [c for c in claves
+                     if palabras & (propias[c] - set().union(*(propias[o] for o in claves if o != c)))]
+        if len(coinciden) == 1:
+            return self.tienda.productos[coinciden[0]], opciones[coinciden[0]]
+        return None
 
     def _validar(self, items) -> list:
         """Freno de salida del intérprete: solo productos de esta tienda (con su precio real)
@@ -164,6 +203,16 @@ class Agente:
         if self.sugerido:
             frases.append("¿Se lo aparto?")
         return Respuesta(" ".join(frases))
+
+    def _elegir(self, items, texto) -> Respuesta:
+        hay = [(p, c) for p, c in items if p.existencias > 0]
+        if len(hay) == 1:
+            return self._consultar(hay, texto)
+        if not hay:
+            return Respuesta("De eso ya no nos queda. ¿Busca otra cosa?")
+        self.opciones = {p.clave: c or 1 for p, c in hay}
+        nombres = ", ".join(p.dicho for p, _ in hay[:-1]) + f" y {hay[-1][0].dicho}"
+        return Respuesta(f"Tengo {nombres}. ¿Cuál le aparto?")
 
     def _ajustar(self, items, texto) -> Respuesta:
         """Corrige la cantidad en vez de sumarla: «mejor solo dos»."""
@@ -248,7 +297,7 @@ class Agente:
             return self._transferir(str(error), texto)
         self.estado, self.folio = "cerrado", pedido.folio
         primer_nombre = self.nombre.split()[0]  # en voz alta basta el primer nombre
-        return Respuesta(f"Listo, {primer_nombre}. Su pedido {pedido.folio} queda apartado: {self._resumen()}. "
+        return Respuesta(f"Listo, {primer_nombre}. Su pedido es {pedido.folio}: {deletrear(pedido.folio)}. Queda apartado: {self._resumen()}. "
                          "Lo paga al recogerlo en la tienda. Gracias por llamar.", "apartar")
 
     def _saludo(self, items, texto) -> Respuesta:

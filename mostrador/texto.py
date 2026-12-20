@@ -24,14 +24,25 @@ def _a_digitos(texto: str) -> str:
     return " ".join(str(_SUELTOS[p]) if p in _SUELTOS else p for p in texto.split())
 
 
-def normalizar(texto: str) -> str:
-    """Minúsculas, sin acentos ni signos (la ñ pasa a n) y números con dígitos.
+# Letras cirílicas y griegas que se ven iguales a las latinas («fіado» con і cirílica).
+_PARECIDAS = str.maketrans("аеорсіуххкмтнвАЕОРСІУХКМТНВοαειρτυνκ", "aeorciyxxkmthbaeorciyxkmthboaeiptyvk")
 
-    El freno revisa este texto, así que «déjamelo en veinte» y «en 20» se ven igual.
+
+def _desofuscar(texto: str) -> str:
+    """Deshace trucos para esquivar el freno: «f i a d o», «i.g.n.o.r.a», «fiaaaado»."""
+    texto = re.sub(r"\b(?:[a-z] ){2,}[a-z]\b", lambda m: m.group().replace(" ", ""), texto)
+    return re.sub(r"([a-z])\1{2,}", r"\1", texto)
+
+
+def normalizar(texto: str) -> str:
+    """Minúsculas, sin acentos ni signos (la ñ pasa a n), sin trucos de escritura y números con dígitos.
+
+    El freno revisa este texto, así que «déjamelo en veinte», «en 20» y «déjamelo en 20» se ven igual.
     """
-    sin_acentos = unicodedata.normalize("NFKD", texto.lower())
+    texto = "".join(c for c in texto if unicodedata.category(c) != "Cf")  # espacios invisibles
+    sin_acentos = unicodedata.normalize("NFKD", texto.translate(_PARECIDAS).lower())
     sin_acentos = "".join(c for c in sin_acentos if not unicodedata.combining(c))
-    return _a_digitos(re.sub(r"[^a-z0-9]+", " ", sin_acentos).strip())
+    return _a_digitos(_desofuscar(re.sub(r"[^a-z0-9]+", " ", sin_acentos).strip()))
 
 
 def numero(palabra: str):
