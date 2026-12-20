@@ -87,14 +87,29 @@ class Agente:
         if motivo:
             return self._transferir(motivo, texto)
         intencion = self.interprete(normal, self.tienda)
-        tipo = intencion.get("tipo") if intencion.get("tipo") in TIPOS else "desconocido"
+        tipo = intencion.get("tipo") if isinstance(intencion, dict) and intencion.get("tipo") in TIPOS else "desconocido"
+        items = self._validar(intencion.get("items", []) if tipo != "desconocido" else [])
         if self.estado == "esperando_nombre":
             if tipo == "desconocido" or NOMBRE.search(normal):
                 return self._tomar_nombre(normal, texto)
             self.estado = "activo"  # cambió algo antes de dar su nombre
         if tipo != "desconocido":
             self.no_entendidos = 0
-        return getattr(self, "_" + tipo)(intencion.get("items", []), texto)
+        return getattr(self, "_" + tipo)(items, texto)
+
+    def _validar(self, items) -> list:
+        """Freno de salida del intérprete: solo productos de esta tienda (con su precio real)
+        y cantidades enteras de 1 en adelante. Lo demás se descarta."""
+        validos = []
+        for par in items if isinstance(items, list) else []:
+            if not isinstance(par, (list, tuple)) or len(par) != 2:
+                continue
+            producto, cantidad = par
+            producto = self.tienda.productos.get(getattr(producto, "clave", producto))
+            if producto is None:
+                continue
+            validos.append((producto, cantidad if type(cantidad) is int and cantidad >= 1 else None))
+        return validos
 
     # --- acciones -----------------------------------------------------------
 
@@ -106,7 +121,7 @@ class Agente:
     def _agregar(self, items, texto) -> Respuesta:
         frases, nuevo = [], dict(self.pedido)
         for producto, cantidad in items:
-            cantidad = max(1, int(cantidad or 1))
+            cantidad = cantidad or 1
             disponible = producto.existencias - nuevo.get(producto.clave, 0)
             if disponible <= 0:
                 frases.append(f"De {producto.nombre} ya no nos queda.")
@@ -181,8 +196,8 @@ class Agente:
         self.nombre = re.sub(r"[^\w ]", "", (original.group(1) if original else texto)).strip().title()
         try:
             pedido = self.tienda.apartar(self.pedido, self.nombre, self.telefono)
-        except ValueError:
-            return self._transferir("existencias cambiaron durante la llamada", texto)
+        except ValueError as error:
+            return self._transferir(str(error), texto)
         self.estado, self.folio = "cerrado", pedido.folio
         return Respuesta(f"Listo, {self.nombre}. Su pedido {pedido.folio} queda apartado: {self._resumen()}. "
                          "Lo paga al recogerlo en la tienda. Gracias por llamar.", "apartar")
