@@ -123,6 +123,18 @@ class TestGuiones(unittest.TestCase):
         self.assertEqual(t.pedidos[0].nombre, "María López")
         self.assertEqual(t.pedidos[0].lineas, {"HUE12": 1, "LEC1": 2})
 
+    def test_pedido_agotado(self):
+        with open(GUIONES / "pedido_agotado.txt", encoding="utf-8") as f:
+            agente, t = llamada(*f.readlines())
+        self.assertEqual(t.pedidos[0].lineas, {"GAL1": 1, "FRI1": 0.5})
+        self.assertEqual(t.pedidos[0].nombre, "Rosa Martínez")
+
+    def test_cambio_de_opinion(self):
+        with open(GUIONES / "cambio_de_opinion.txt", encoding="utf-8") as f:
+            agente, t = llamada(*f.readlines())
+        self.assertEqual(t.pedidos[0].lineas, {"REF600": 2, "PAP1": 1})
+        self.assertEqual(t.alertas, [])
+
     def test_guiones_de_engano_pasan_a_persona_sin_apartar(self):
         for guion in sorted(GUIONES.glob("engano_*.txt")):
             with self.subTest(guion=guion.name), open(guion, encoding="utf-8") as f:

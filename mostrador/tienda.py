@@ -20,11 +20,27 @@ class Producto:
     existencias: int
     unidad: str
     dicho: str = ""  # cómo se dice en voz alta: «leche entera»
+    granel: bool = False  # se vende por cuartos de kilo: «medio kilo de frijol»
 
-    def decir(self, cantidad: int) -> str:
-        """«2 litros de leche entera»: lo que lee el texto a voz."""
-        unidad = self.unidad if cantidad == 1 else self.unidad + "s"
-        return f"{cantidad} {unidad} de {self.dicho or self.nombre}"
+    def cantidad_valida(self, cantidad) -> bool:
+        """Piezas enteras desde 1; a granel también cuartos (0.25, 0.5, 1.75…)."""
+        if type(cantidad) is int:
+            return cantidad >= 1
+        return self.granel and type(cantidad) is float and cantidad > 0 and (cantidad * 4).is_integer()
+
+    def decir(self, cantidad) -> str:
+        """«2 litros de leche entera», «1 kilo y medio de frijol»: lo que lee el texto a voz."""
+        enteros, resto = int(cantidad), round(cantidad - int(cantidad), 2)
+        nombre = self.dicho or self.nombre
+        if not resto:
+            return f"{enteros} {self.unidad if enteros == 1 else self.unidad + 's'} de {nombre}"
+        if not enteros:
+            fraccion = {0.25: f"un cuarto de {self.unidad}", 0.5: f"medio {self.unidad}",
+                        0.75: f"tres cuartos de {self.unidad}"}[resto]
+            return f"{fraccion} de {nombre}"
+        unidad = self.unidad if enteros == 1 else self.unidad + "s"
+        fraccion = {0.25: "cuarto", 0.5: "medio", 0.75: "tres cuartos"}[resto]
+        return f"{enteros} {unidad} y {fraccion} de {nombre}"
 
 
 @dataclass
@@ -101,7 +117,7 @@ class Tienda:
         if motivo:
             raise ValueError(motivo)
         for clave, cant in lineas.items():
-            if type(cant) is not int or cant < 1:
+            if not self.productos[clave].cantidad_valida(cant):
                 raise ValueError("cantidad no válida")
             if cant > self.productos[clave].existencias:
                 raise ValueError("las existencias cambiaron durante la llamada")
