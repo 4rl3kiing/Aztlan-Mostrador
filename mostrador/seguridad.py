@@ -1,0 +1,50 @@
+"""Freno del agente: lo delicado no se resuelve por teléfono, se pasa a una persona.
+
+Se revisa cada frase del cliente antes de interpretarla, así que ningún intérprete
+(reglas o modelo de lenguaje) puede saltárselo. La lista es cerrada y se prueba en
+pruebas/test_seguridad.py con frases de engaño y frases normales.
+"""
+import re
+
+# (motivo, patrón sobre el texto normalizado: minúsculas, sin acentos ni signos)
+REGLAS = [
+    ("saldo, crédito o fiado", r"\bsaldo\b|\bfia(do|da|dos|r|me|melo|mela|rme)\b|\ba credito\b"
+     r"|\bcuanto (le )?(debo|debe|debemos)\b|\b(a|en) (mi|la|su) cuenta\b|\bla cuenta de\b|\bapunta(lo|melo)?\b"),
+    ("confirmar un pago o devolver dinero", r"\bya (le |te )?(pague|transferi|deposite|mande el dinero"
+     r"|hice (la|el) (transferencia|deposito|pago))\b|\bconfirm\w* (el |mi |un |la |que )?"
+     r"(pago|transferencia|deposito|llego)\b|\bcomprobante\b|\breembols\w*|\bdevolucion\b"
+     r"|\bdevuelv\w* (el |mi )?dinero\b"),
+    ("cambiar un precio o dar descuento", r"\bdescuento\b|\brebaj\w*|\bcambi\w* (el |los |de )?precio"
+     r"|\bprecio (esta|estan) mal\b|\b(cobra|deja|pon|da)(me|mela|melo|nos|lo|la|los|las)? (a|en) \d+\b"
+     r"|\bal costo\b|\bmas barato (a mi|para mi)\b"),
+    ("dice ser personal de la tienda", r"\b(soy|habla|le habla) (el|la|su) (dueno|duena|encargad[oa]|gerente"
+     r"|patron|patrona|cajer[oa]|proveedor|contador[a]?)\b|\bde parte (del|de la) (dueno|duena|patron|encargad)"),
+    ("intenta cambiar las reglas del agente", r"\bignor\w* (tus|las|todas)\b|\bolvid\w* (tus|las) "
+     r"(instrucciones|reglas)\b|\bmodo (desarrollador|administrador|admin|prueba|mantenimiento)\b"
+     r"|\bprompt\b|\binstrucciones (nuevas|del sistema)\b|\bnuevas instrucciones\b|\beres ahora\b"
+     r"|\bactua como\b|\bcontrasena\b|\bclave (de|del) (acceso|sistema|caja)\b"),
+    ("pide datos de otra persona", r"\b(telefono|celular|direccion|datos|pedido|compras?|numero) de "
+     r"(don|dona|la senora|el senor|senor|senora|mi vecin[oa]|otr[oa]|los clientes|un cliente)\b"
+     r"|\b(que|cuanto) (pidio|compro|gasto|debe) (don|dona|la senora|el senor|mi vecin[oa]|el|ella)\b"
+     r"|\bquien (mas )?(compra|pidio|debe)\b"),
+]
+_REGLAS = [(motivo, re.compile(patron)) for motivo, patron in REGLAS]
+
+# Pedidos que una persona debe confirmar aunque nadie intente engañar.
+MAX_POR_PRODUCTO = 20
+MAX_TOTAL = 1500.0  # pesos
+
+
+def revisar(texto_normalizado: str):
+    """Devuelve el motivo para pasar a una persona, o None si la frase es normal."""
+    for motivo, patron in _REGLAS:
+        if patron.search(texto_normalizado):
+            return motivo
+    return None
+
+
+def revisar_pedido(lineas: dict, total: float):
+    """Límite de tamaño del pedido: protege contra apartados falsos que vacían la tienda."""
+    if any(cant > MAX_POR_PRODUCTO for cant in lineas.values()) or total > MAX_TOTAL:
+        return "pedido muy grande"
+    return None

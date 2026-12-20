@@ -1,0 +1,19 @@
+{
+  "tienda": "Abarrotes La Esquina (ejemplo)",
+  "productos": [
+    {"clave": "LEC1", "nombre": "Leche entera 1 litro", "nombres": ["leche", "leche entera"], "precio": 29.0, "existencias": 24, "unidad": "litro"},
+    {"clave": "HUE12", "nombre": "Huevo blanco, docena", "nombres": ["huevo", "huevos", "docena de huevo", "docena de huevos"], "precio": 42.0, "existencias": 10, "unidad": "docena"},
+    {"clave": "TOR1", "nombre": "Tortilla de maíz 1 kg", "nombres": ["tortilla", "tortillas"], "precio": 24.0, "existencias": 15, "unidad": "kilo"},
+    {"clave": "FRI1", "nombre": "Frijol negro 1 kg", "nombres": ["frijol", "frijoles", "frijol negro"], "precio": 38.0, "existencias": 12, "unidad": "kilo"},
+    {"clave": "ARR1", "nombre": "Arroz 1 kg", "nombres": ["arroz"], "precio": 32.0, "existencias": 18, "unidad": "kilo"},
+    {"clave": "ACE1", "nombre": "Aceite vegetal 1 litro", "nombres": ["aceite", "aceite vegetal"], "precio": 45.0, "existencias": 8, "unidad": "botella"},
+    {"clave": "AZU1", "nombre": "Azúcar estándar 1 kg", "nombres": ["azucar"], "precio": 33.0, "existencias": 14, "unidad": "kilo"},
+    {"clave": "REF600", "nombre": "Refresco de cola 600 ml", "nombres": ["refresco", "refrescos", "refresco de cola"], "precio": 19.0, "existencias": 30, "unidad": "botella"},
+    {"clave": "PAN1", "nombre": "Pan de caja grande", "nombres": ["pan", "pan de caja"], "precio": 52.0, "existencias": 6, "unidad": "paquete"},
+    {"clave": "ATU1", "nombre": "Atún en agua 140 g", "nombres": ["atun", "lata de atun", "latas de atun"], "precio": 21.0, "existencias": 20, "unidad": "lata"},
+    {"clave": "SOP1", "nombre": "Sopa de pasta 200 g", "nombres": ["sopa", "sopa de pasta", "fideo"], "precio": 11.0, "existencias": 25, "unidad": "paquete"},
+    {"clave": "CAF1", "nombre": "Café soluble 100 g", "nombres": ["cafe", "cafe soluble"], "precio": 68.0, "existencias": 0, "unidad": "frasco"},
+    {"clave": "PAP4", "nombre": "Papel higiénico, 4 rollos", "nombres": ["papel", "papel de bano", "papel higienico"], "precio": 36.0, "existencias": 9, "unidad": "paquete"},
+    {"clave": "JAB1", "nombre": "Jabón de barra", "nombres": ["jabon", "jabon de barra"], "precio": 17.0, "existencias": 16, "unidad": "pieza"}
+  ]
+}
