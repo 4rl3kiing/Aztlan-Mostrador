@@ -35,7 +35,9 @@ Además, cada frase del cliente pasa por un freno (`mostrador/seguridad.py`) ant
 | Hace un pedido muy grande | más de 20 piezas de un producto o más de 1,500 pesos |
 | Alarga la llamada sin fin | más de 25 turnos |
 
-También pasa a una persona si no entiende al cliente dos veces seguidas. Los números dichos con palabras («déjamelo en veinte») se convierten a dígitos antes del freno, como llegan de una transcripción de voz.
+También pasa a una persona si no entiende al cliente dos veces seguidas. Antes del freno, el texto se limpia como llega de una transcripción o de un mensaje: números con palabras a dígitos («déjamelo en veinte»), letras separadas o estiradas («f i a d o», «fiaaaado»), espacios invisibles y letras de otros alfabetos que se ven iguales. Las pruebas generan cada engaño con esos trucos, y también las frases normales, para que no se frenen por error («¿tienen fiambre?» no es «fiado»).
+
+Cuando un nombre sirve para varios productos («jabón»), el agente ofrece las opciones en vez de escoger por el cliente. Al apartar, dicta el folio letra por letra («Y de yegua, 7, K de kilo»).
 
 Hay dos defensas más por si el intérprete se equivoca, sea el de reglas o un modelo de lenguaje: el agente descarta cualquier producto, precio o cantidad que no venga del catálogo, y la tienda se niega por su cuenta a apartar un pedido que rebase los límites.
 
@@ -73,7 +75,7 @@ Mostrador: Lleva 1 docena de huevo blanco, 2 litros de leche entera. Total 100 p
 Cliente:   Es todo
 Mostrador: ¿A nombre de quién lo aparto?
 Cliente:   A nombre de María López
-Mostrador: Listo, María. Su pedido Y7KR queda apartado: 1 docena de huevo blanco, 2 litros de leche entera. Total 100 pesos. Lo paga al recogerlo en la tienda. Gracias por llamar.
+Mostrador: Listo, María. Su pedido es C7KC: C de casa, 7, K de kilo, C de casa. Queda apartado: 1 docena de huevo blanco, 2 litros de leche entera. Total 100 pesos. Lo paga al recogerlo en la tienda. Gracias por llamar.
 
 Estado final: cerrado. Pedidos apartados: 1. Alertas para el dueño: 0.
 ```

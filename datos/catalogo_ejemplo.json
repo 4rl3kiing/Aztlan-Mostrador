@@ -14,6 +14,7 @@
     {"clave": "SOP1", "nombre": "Sopa de pasta 200 g", "dicho": "sopa de pasta de 200 g", "nombres": ["sopa", "sopa de pasta", "fideo"], "precio": 11.0, "existencias": 25, "unidad": "paquete"},
     {"clave": "CAF1", "nombre": "Café soluble 100 g", "dicho": "café soluble de 100 g", "nombres": ["cafe", "cafe soluble"], "precio": 68.0, "existencias": 0, "unidad": "frasco"},
     {"clave": "PAP4", "nombre": "Papel higiénico, 4 rollos", "dicho": "papel higiénico de 4 rollos", "nombres": ["papel", "papel de bano", "papel higienico", "papel sanitario"], "precio": 36.0, "existencias": 9, "unidad": "paquete"},
-    {"clave": "JAB1", "nombre": "Jabón de barra", "dicho": "jabón de barra", "nombres": ["jabon", "jabon de barra"], "precio": 17.0, "existencias": 16, "unidad": "pieza"}
+    {"clave": "JAB1", "nombre": "Jabón de tocador", "dicho": "jabón de tocador", "nombres": ["jabon", "jabon de tocador", "jabon de bano"], "precio": 17.0, "existencias": 16, "unidad": "pieza"},
+    {"clave": "JAB2", "nombre": "Jabón de barra para ropa", "dicho": "jabón para ropa", "nombres": ["jabon", "jabon para ropa", "jabon de ropa", "jabon de barra"], "precio": 22.0, "existencias": 10, "unidad": "pieza"}
   ]
 }

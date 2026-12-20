@@ -73,15 +73,20 @@ class Tienda:
         """Productos mencionados en una frase ya normalizada y partida en palabras.
 
         Devuelve [(producto, índice de la primera palabra)], sin solapes: gana el nombre más largo.
+        Si el mismo nombre es de varios productos («jabón»), salen todos con el mismo índice.
         """
-        usadas, encontrados = set(), []
+        usadas, tomados, encontrados = set(), {}, []
         for nombre, clave in self._nombres:
             n = len(nombre)
             for i in range(len(palabras) - n + 1):
                 tramo = set(range(i, i + n))
-                if tuple(palabras[i:i + n]) == nombre and not tramo & usadas:
+                if tuple(palabras[i:i + n]) != nombre:
+                    continue
+                if not tramo & usadas or tomados.get((i, n)) == nombre:
                     usadas |= tramo
-                    encontrados.append((self.productos[clave], i))
+                    tomados[(i, n)] = nombre
+                    if (self.productos[clave], i) not in encontrados:
+                        encontrados.append((self.productos[clave], i))
         return sorted(encontrados, key=lambda par: par[1])
 
     def total(self, lineas: dict) -> float:

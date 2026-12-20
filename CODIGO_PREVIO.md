@@ -36,12 +36,20 @@ No incluye voz, teléfono, modelo de lenguaje ni conexión con ningún servicio.
 - Folios cortos al azar y confirmación con el primer nombre.
 - SECURITY.md.
 
+### Ajustes del 20 de diciembre de 2026, tras una cuarta revisión
+
+- Limpieza de trucos de escritura antes del freno y pruebas generadas de engaños y de falsos positivos.
+- Variantes de un producto («jabón») y folio dictado letra por letra.
+
 ## Lo que se construye dentro de cada hackatón, no antes
 
 - **Callin.io (8 al 10 de enero):** el adaptador con Callin.io. Las llaves y créditos se dan en el arranque, y lo que se juzga es el trabajo de las 48 horas.
 - **Twilio (hasta el 25 de enero):** el servidor de Conversation Relay. Necesita la cuenta y el código de acceso.
+- **Callin.io y Twilio:** que un webhook repetido no anote dos veces (llave por llamada y turno), silencios e interrupciones de la voz, y trazas por turno sin datos personales.
+- **Nebius:** pruebas de evaluación del modelo contra las mismas listas de engaños y frases normales, y volver al intérprete por reglas si el modelo tarda o responde mal.
+- **Para decidir con llamadas reales:** una puntuación de riesgo por llamada. Hoy el freno pasa a una persona a la primera señal.
 - **Con el primer adaptador:** `pyproject.toml` con extras por hackatón (por ejemplo `.[twilio]`) y `.env.example` con los nombres reales de las variables. Hoy no hay dependencias ni variables que documentar.
-- **DeveloperWeek (25 de enero al 11 de febrero):** el panel del dueño, guardar pedidos y avisos en una base de datos, el estado de cada apartado (recogido, cancelado, vencido) y qué datos personales se guardan. Sus reglas no dicen si aceptan código previo.
+- **DeveloperWeek (25 de enero al 11 de febrero):** el panel del dueño, guardar pedidos y avisos en una base de datos, el estado de cada apartado (recogido, cancelado, vencido) con devolución de existencias al vencer y qué datos personales se guardan. Sus reglas no dicen si aceptan código previo.
 - **Nebius (hasta el 11 de marzo):** el intérprete y el detector de fraude con un modelo abierto en Token Factory, con salida en JSON estricto que pasa por la misma validación. Pide una mejora grande y explicada después del 18 de diciembre.
 
 ## Hecho durante cada hackatón
