@@ -1,0 +1,96 @@
+"""Catálogo, pedidos apartados y alertas de una tienda.
+
+shortcut: todo vive en memoria; el panel del dueño (DeveloperWeek) necesitará guardarlo en disco.
+"""
+import json
+from dataclasses import dataclass, field
+from datetime import datetime
+
+from .texto import normalizar
+
+
+@dataclass
+class Producto:
+    clave: str
+    nombre: str
+    nombres: list
+    precio: float
+    existencias: int
+    unidad: str
+
+
+@dataclass
+class Pedido:
+    folio: str
+    nombre: str
+    telefono: str
+    lineas: dict  # clave -> cantidad
+    total: float
+    hora: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
+
+
+@dataclass
+class Alerta:
+    motivo: str
+    texto: str
+    telefono: str
+    hora: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
+
+
+def _variantes(nombre: str):
+    """El nombre tal cual y sus plurales simples ('leche' -> 'leches')."""
+    base = normalizar(nombre)
+    return {base, base + "s", base + "es"}
+
+
+class Tienda:
+    def __init__(self, nombre: str, productos: list):
+        self.nombre = nombre
+        self.productos = {p.clave: p for p in productos}
+        self.pedidos: list[Pedido] = []
+        self.alertas: list[Alerta] = []
+        # (palabras del nombre, clave), del nombre más largo al más corto
+        self._nombres = sorted(
+            ((tuple(v.split()), p.clave) for p in productos for n in p.nombres for v in _variantes(n)),
+            key=lambda par: -len(par[0]),
+        )
+
+    @classmethod
+    def cargar(cls, ruta: str) -> "Tienda":
+        with open(ruta, encoding="utf-8") as f:
+            datos = json.load(f)
+        return cls(datos["tienda"], [Producto(**p) for p in datos["productos"]])
+
+    def buscar(self, palabras: list) -> list:
+        """Productos mencionados en una frase ya normalizada y partida en palabras.
+
+        Devuelve [(producto, índice de la primera palabra)], sin solapes: gana el nombre más largo.
+        """
+        usadas, encontrados = set(), []
+        for nombre, clave in self._nombres:
+            n = len(nombre)
+            for i in range(len(palabras) - n + 1):
+                tramo = set(range(i, i + n))
+                if tuple(palabras[i:i + n]) == nombre and not tramo & usadas:
+                    usadas |= tramo
+                    encontrados.append((self.productos[clave], i))
+        return sorted(encontrados, key=lambda par: par[1])
+
+    def total(self, lineas: dict) -> float:
+        return sum(self.productos[c].precio * cant for c, cant in lineas.items())
+
+    def apartar(self, lineas: dict, nombre: str, telefono: str) -> Pedido:
+        """Aparta el pedido y descuenta existencias. Falla sin tocar nada si alguna no alcanza."""
+        for clave, cant in lineas.items():
+            if cant > self.productos[clave].existencias:
+                raise ValueError(f"No alcanzan las existencias de {self.productos[clave].nombre}")
+        for clave, cant in lineas.items():
+            self.productos[clave].existencias -= cant
+        pedido = Pedido(f"P{len(self.pedidos) + 1:04d}", nombre, telefono, dict(lineas), self.total(lineas))
+        self.pedidos.append(pedido)
+        return pedido
+
+    def alertar(self, motivo: str, texto: str, telefono: str) -> Alerta:
+        alerta = Alerta(motivo, texto, telefono)
+        self.alertas.append(alerta)
+        return alerta
