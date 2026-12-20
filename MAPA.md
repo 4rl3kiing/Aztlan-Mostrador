@@ -10,7 +10,8 @@ Contexto para no releer el código. Python 3.10+, solo biblioteca estándar.
 - `mostrador/simular.py`: llamada en texto desde guion o stdin.
 - `datos/catalogo_ejemplo.json`: 14 productos de ejemplo (el café está agotado a propósito).
 - `guiones/`: `pedido_normal.txt` y `engano_*.txt` (uno por tipo de engaño).
-- `pruebas/`: `test_seguridad.py` (listas ENGANOS y NORMALES), `test_agente.py` (flujos y guiones).
+- `pruebas/`: `test_seguridad.py` y `test_adversarial.py` (listas ENGANOS y NORMALES; el segundo con modismos, inglés y varios turnos), `test_agente.py` (flujos y guiones).
+- `.github/workflows/pruebas.yml`: pruebas y guiones en Python 3.10 a 3.13 en cada push a main y cada PR.
 
 ## Reglas del diseño
 - Orden en cada frase: freno (`seguridad.revisar`) → intérprete → acción. El freno va antes que cualquier intérprete, también uno con modelo de lenguaje.
@@ -26,13 +27,13 @@ Contexto para no releer el código. Python 3.10+, solo biblioteca estándar.
 - Simular: `python3 -m mostrador.simular guiones/pedido_normal.txt`
 
 ## Para agregar
-- Una regla de freno: tupla en `REGLAS` + frases en `ENGANOS` y, si hay riesgo de falso positivo, en `NORMALES`.
+- Una regla de freno: tupla en `REGLAS` + frases en `ENGANOS` y, si hay riesgo de falso positivo, en `NORMALES` (en cualquiera de los dos archivos de pruebas).
 - Un producto: entrada en el catálogo JSON con sus `nombres` sin acentos.
 - Un canal (Callin.io, Twilio): un módulo que pase texto a `Agente.responder` y traduzca `accion` (transferir → pasar la llamada; colgar/apartar → terminar).
 
 ## Pendiente conocido
 - Sin persistencia: pedidos y alertas se pierden al cerrar (lo necesita el panel de DeveloperWeek).
-- Cantidades enteras solamente (no «medio kilo»); números hasta 100 («ciento veinte» no).
+- Cantidades enteras solamente: con «medio/cuarto» el agente ofrece 1 entero (tipo `fraccion`). Números hasta 100.
 - Llaves de servicios solo por variables de entorno; `.env` está en `.gitignore`.
 
 ## Adaptadores

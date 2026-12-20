@@ -20,9 +20,10 @@ NEGATIVA = re.compile(r"^(no|nada|no gracias|no nada|no ya)$")
 AFIRMAR = re.compile(r"^(si|si por favor|si gracias|andale|va|ok|okey|esta bien|claro|sale)$")
 SALUDO = re.compile(r"^(hola|bueno|buenas|buenos)\b")
 DESPEDIDA = re.compile(r"\b(adios|hasta luego|bye|gracias)\b")
+FRACCION = re.compile(r"\b(medio|media|cuarto|cuartos)\b")
 NOMBRE = re.compile(r"\b(?:soy|me llamo|a nombre de|mi nombre es)\s+([a-z]+(?: [a-z]+){0,3})")
 
-TIPOS = {"agregar", "consultar", "quitar", "ver", "confirmar", "afirmar", "negar",
+TIPOS = {"agregar", "fraccion", "consultar", "quitar", "ver", "confirmar", "afirmar", "negar",
          "saludo", "despedida", "producto_desconocido", "desconocido"}
 TRANSFERIR = "Eso lo tiene que ver una persona de la tienda. Le paso la llamada, un momento por favor."
 
@@ -48,6 +49,8 @@ def interpretar(texto: str, tienda) -> dict:
     if encontrados:
         if QUITAR.search(texto):
             return {"tipo": "quitar", "items": items}
+        if FRACCION.search(texto):
+            return {"tipo": "fraccion", "items": items}
         if AGREGAR.search(texto) or (not CONSULTA.search(texto) and any(c for _, c in items)):
             return {"tipo": "agregar", "items": items}
         return {"tipo": "consultar", "items": items}
@@ -148,6 +151,14 @@ class Agente:
         if self.sugerido:
             frases.append("¿Se lo aparto?")
         return Respuesta(" ".join(frases))
+
+    def _fraccion(self, items, texto) -> Respuesta:
+        # shortcut: solo enteros; vender medio kilo pide precios y existencias por fracción.
+        self.sugerido = {p.clave: 1 for p, _ in items if p.existencias > 0}
+        nombres = ", ".join(self.tienda.productos[c].nombre for c in self.sugerido)
+        if not nombres:
+            return Respuesta("De eso ya no nos queda. ¿Busca otra cosa?")
+        return Respuesta(f"Por ahora solo aparto piezas o kilos completos. ¿Le aparto 1 de {nombres}?")
 
     def _afirmar(self, items, texto) -> Respuesta:
         if not self.sugerido:
