@@ -37,6 +37,20 @@ class Respuesta:
     motivo: str = ""
 
 
+def _cantidad_fraccion(texto: str):
+    """«medio» 0.5, «un cuarto» 0.25, «tres cuartos» 0.75, «2 kilos y medio» 2.5, o None."""
+    m = re.search(r"\b(?:(\d+|un|una) )?(?:kilos?|litros?) y (medio|media|cuarto)\b", texto)
+    if m:
+        return float((numero(m.group(1)) if m.group(1) else 1) + (0.25 if m.group(2) == "cuarto" else 0.5))
+    if re.search(r"\b3 cuartos\b", texto):
+        return 0.75
+    if re.search(r"\bcuarto\b", texto):
+        return 0.25
+    if re.search(r"\b(medio|media)\b", texto):
+        return 0.5
+    return None
+
+
 def interpretar(texto: str, tienda) -> dict:
     """Intérprete por reglas, sin servicios externos. Un modelo de lenguaje puede reemplazarlo
     si devuelve el mismo formato; el freno de seguridad corre antes que cualquiera de los dos."""
@@ -50,15 +64,19 @@ def interpretar(texto: str, tienda) -> dict:
         items.append((producto, cantidad))
         anterior = i
     if encontrados:
+        if QUITAR.search(texto):
+            return {"tipo": "quitar", "items": items}
+        if CAMBIAR.search(texto) and len(set(i for _, i in encontrados)) >= 2:  # «cámbiame la leche por un arroz»
+            return {"tipo": "reemplazar", "items": items}
         indices = [i for _, i in encontrados]
         if len(set(indices)) < len(indices):  # «jabón» sirve para dos productos: que el cliente elija
             return {"tipo": "elegir", "items": items}
-        if QUITAR.search(texto):
-            return {"tipo": "quitar", "items": items}
         if FRACCION.search(texto):
+            fraccion = _cantidad_fraccion(texto)
+            if len(items) == 1 and items[0][0].granel and fraccion:  # «medio kilo de frijol»
+                tipo = "consultar" if CONSULTA.search(texto) and not AGREGAR.search(texto) else "agregar"
+                return {"tipo": tipo, "items": [(items[0][0], fraccion)]}
             return {"tipo": "fraccion", "items": items}
-        if CAMBIAR.search(texto) and len(items) >= 2:  # «cámbiame la leche por un arroz»
-            return {"tipo": "reemplazar", "items": items}
         numeros = [n for n in map(numero, palabras) if n]
         if MEJOR.search(texto) and len(items) == 1 and numeros:  # «tres refrescos, mejor no, solo dos»
             return {"tipo": "ajustar", "items": [(items[0][0], numeros[-1])]}
@@ -163,7 +181,7 @@ class Agente:
             producto = self.tienda.productos.get(getattr(producto, "clave", producto))
             if producto is None:
                 continue
-            validos.append((producto, cantidad if type(cantidad) is int and cantidad >= 1 else None))
+            validos.append((producto, cantidad if producto.cantidad_valida(cantidad) else None))
         return validos
 
     # --- acciones -----------------------------------------------------------
@@ -182,7 +200,7 @@ class Agente:
                 frases.append(f"De {producto.dicho} ya no nos queda.")
                 continue
             if cantidad > disponible:
-                frases.append(f"De {producto.dicho} solo me quedan {disponible}, le aparto esas.")
+                frases.append(f"Solo me quedan {producto.decir(disponible)}, se los aparto.")
                 cantidad = disponible
             nuevo[producto.clave] = nuevo.get(producto.clave, 0) + cantidad
             frases.append(f"Anotado: {producto.decir(cantidad)}.")
@@ -200,8 +218,7 @@ class Agente:
                 continue
             frases.append(f"Sí hay {producto.dicho}, a {_pesos(producto.precio)} cada {producto.unidad}.")
             self.sugerido[producto.clave] = cantidad or 1
-        if self.sugerido:
-            frases.append("¿Se lo aparto?")
+        frases.append("¿Se lo aparto?" if self.sugerido else "¿Busca otra cosa?")
         return Respuesta(" ".join(frases))
 
     def _elegir(self, items, texto) -> Respuesta:
@@ -226,12 +243,19 @@ class Agente:
         return respuesta
 
     def _reemplazar(self, items, texto) -> Respuesta:
-        """«Cámbiame la leche por un arroz»: quita el primero y anota los demás."""
+        """«Cámbiame la leche por un arroz»: quita el que lleva y anota los demás.
+
+        Con un nombre de varios productos («el jabón») quita el que está en el pedido y no anota sus variantes.
+        """
         if len(items) < 2:
             return self._desconocido(items, texto)
-        quitado, _ = items[0]
+        quitado = next((p for p, _ in items if p.clave in self.pedido), items[0][0])
+        nombres = set(quitado.nombres)
+        nuevos = [(p, c) for p, c in items if p is not quitado and not nombres & set(p.nombres)]
+        if not nuevos:
+            return self._desconocido(items, texto)
         anterior = self.pedido.pop(quitado.clave, None)
-        respuesta = self._agregar(items[1:], texto)
+        respuesta = self._agregar(nuevos, texto)
         if respuesta.accion == "responder" and anterior:
             respuesta.texto = f"Le quité {quitado.dicho}. " + respuesta.texto
         elif anterior:
@@ -239,12 +263,12 @@ class Agente:
         return respuesta
 
     def _fraccion(self, items, texto) -> Respuesta:
-        # shortcut: solo enteros; vender medio kilo pide precios y existencias por fracción.
+        # Fracción de algo que no se vende a granel (pan, refresco): se ofrece la pieza entera.
         self.sugerido = {p.clave: 1 for p, _ in items if p.existencias > 0}
         nombres = " y ".join(self.tienda.productos[c].decir(1) for c in self.sugerido)
         if not nombres:
             return Respuesta("De eso ya no nos queda. ¿Busca otra cosa?")
-        return Respuesta(f"Por ahora solo aparto piezas o kilos completos. ¿Le aparto {nombres}?")
+        return Respuesta(f"Eso se vende completo, no por fracción. ¿Le aparto {nombres}?")
 
     def _afirmar(self, items, texto) -> Respuesta:
         if not self.sugerido:
@@ -255,12 +279,11 @@ class Agente:
         return self._agregar(sugeridos, texto)
 
     def _quitar(self, items, texto) -> Respuesta:
-        frases = []
-        for producto, _ in items:
-            if self.pedido.pop(producto.clave, None):
-                frases.append(f"Le quité {producto.dicho}.")
-            else:
-                frases.append(f"{producto.dicho.capitalize()} no estaba en su pedido.")
+        quitados = [p for p, _ in items if self.pedido.pop(p.clave, None)]
+        if quitados:  # con «el jabón» quita el que lleva y no menciona la otra variante
+            frases = [f"Le quité {p.dicho}." for p in quitados]
+        else:
+            frases = [f"{p.dicho.capitalize()} no estaba en su pedido." for p, _ in items]
         return Respuesta(" ".join(frases) + " ¿Algo más?")
 
     def _resumen(self) -> str:

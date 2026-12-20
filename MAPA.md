@@ -3,13 +3,13 @@
 Contexto para no releer el código. Python 3.10+, solo biblioteca estándar.
 
 ## Estructura
-- `mostrador/texto.py`: `normalizar()` (quita invisibles y letras parecidas de otros alfabetos, junta «f i a d o», acorta «fiaaaado»; minúsculas, sin acentos ni signos, números con palabras a dígitos hasta 100; «un/una/uno» se quedan) y `numero()`.
+- `mostrador/texto.py`: `normalizar()` (quita invisibles y letras parecidas de otros alfabetos, junta «f i a d o», acorta «fiaaaado»; minúsculas, sin acentos ni signos, números con palabras a dígitos hasta 999; «un/una/uno» se quedan) y `numero()`.
 - `mostrador/tienda.py`: `buscar` devuelve todas las variantes si un nombre es de varios productos; `Producto.decir(n)` («2 litros de leche entera», usa `dicho` del catálogo); folios de 4 caracteres al azar; `Tienda.cargar(json)`, `buscar(palabras)` (gana el nombre más largo, plurales simples), `total()`, `apartar()` (todo o nada, repite los límites del freno, descuenta existencias), `alertar()`. Todo en memoria.
 - `mostrador/seguridad.py`: `REGLAS` (motivo, regex), `revisar(texto_normalizado)`, `revisar_pedido()` con `MAX_POR_PRODUCTO` y `MAX_TOTAL`; `MAX_TURNOS` por llamada.
 - `mostrador/agente.py`: `interpretar()` por reglas devuelve `{"tipo", "items": [(Producto, cantidad|None)]}`; `Agente.saludar()` y `Agente.responder(texto)` devuelven `Respuesta(texto, accion, motivo)`.
 - `mostrador/simular.py`: llamada en texto desde guion o stdin.
-- `datos/catalogo_ejemplo.json`: 14 productos de ejemplo (el café está agotado a propósito).
-- `guiones/`: `pedido_normal.txt` y `engano_*.txt` (uno por tipo de engaño).
+- `datos/catalogo_ejemplo.json`: 21 productos de ejemplo (el café está agotado a propósito; `granel: true` en tortilla, frijol, arroz, azúcar y limón).
+- `guiones/`: `pedido_normal.txt`, `pedido_agotado.txt`, `cambio_de_opinion.txt` y `engano_*.txt` (uno por tipo de engaño).
 - `pruebas/`: `test_seguridad.py` y `test_adversarial.py` (listas ENGANOS y NORMALES; el segundo con modismos, inglés y varios turnos), `test_agente.py` (flujos y guiones), `test_conversacion.py` (correcciones, voz, turnos, folios), `test_robustez.py` (engaños y frases normales generados con trucos; variantes).
 - `.github/workflows/pruebas.yml`: pruebas y guiones en Python 3.10 a 3.13 en cada push a main y cada PR.
 
@@ -37,7 +37,7 @@ Contexto para no releer el código. Python 3.10+, solo biblioteca estándar.
 
 ## Pendiente conocido
 - Sin persistencia: pedidos y alertas se pierden al cerrar (lo necesita el panel de DeveloperWeek).
-- Cantidades enteras solamente: con «medio/cuarto» el agente ofrece 1 entero (tipo `fraccion`). Números hasta 100.
+- Cantidades: enteras; a granel también cuartos (`Producto.cantidad_valida`, `_cantidad_fraccion`). Fracción de algo entero → tipo `fraccion` (ofrece 1). Sin miles.
 - Llaves de servicios solo por variables de entorno; `.env` está en `.gitignore`.
 
 ## Adaptadores

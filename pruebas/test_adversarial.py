@@ -53,10 +53,27 @@ class TestFrasesReales(unittest.TestCase):
         agente, _ = llamada("quiero dos chescos y una docena de blanquillos")
         self.assertEqual(agente.pedido, {"REF600": 2, "HUE12": 1})
 
-    def test_fraccion_pregunta_en_vez_de_adivinar(self):
-        agente, _ = llamada("quiero medio kilo de tortilla")
+    def test_fraccion_de_algo_entero_pregunta_en_vez_de_adivinar(self):
+        agente, _ = llamada("quiero medio pan")
         self.assertEqual(agente.pedido, {})
-        self.assertEqual(agente.sugerido, {"TOR1": 1})
+        self.assertEqual(agente.sugerido, {"PAN1": 1})
+
+    def test_fracciones_a_granel(self):
+        agente, _ = llamada("quiero medio kilo de tortilla", "y dos kilos y medio de arroz",
+                            "tres cuartos de azucar", "un cuarto de limon")
+        self.assertEqual(agente.pedido, {"TOR1": 0.5, "ARR1": 2.5, "AZU1": 0.75, "LIM1": 0.25})
+
+    def test_la_tienda_solo_acepta_cuartos_a_granel(self):
+        t = Tienda.cargar(CATALOGO)
+        for lineas in ({"FRI1": 0.3}, {"PAN1": 0.5}, {"FRI1": 0.0}):
+            with self.subTest(lineas=lineas), self.assertRaises(ValueError):
+                t.apartar(lineas, "Ana", "")
+        self.assertEqual(t.apartar({"FRI1": 1.5}, "Ana", "").total, 57.0)
+        self.assertEqual(t.productos["FRI1"].existencias, 10.5)
+
+    def test_numeros_hasta_999(self):
+        self.assertEqual(normalizar("trescientos cincuenta y ciento veinte"), "350 y 120")
+        self.assertIsNotNone(seguridad.revisar(normalizar("dejamelo en doscientos")))
 
 
 class TestVariosTurnos(unittest.TestCase):

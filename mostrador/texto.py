@@ -13,15 +13,27 @@ _DECENAS = {"treinta": 30, "cuarenta": 40, "cincuenta": 50, "sesenta": 60, "sete
 _DECENA_Y_UNIDAD = re.compile(r"\b(%s)(?: y (un|uno|una|%s))?\b" % ("|".join(_DECENAS), "|".join(_UNIDADES)))
 
 
-def _a_digitos(texto: str) -> str:
-    """Cambia los números dichos con palabras por dígitos: «treinta y cinco» -> «35».
+_CIENTOS = {"ciento": 100, **{p + f: n * 100 for p, n in {
+    "dos": 2, "tres": 3, "cuatro": 4, "seis": 6, "ocho": 8}.items() for f in ("cientos", "cientas")},
+    "quinientos": 500, "quinientas": 500, "setecientos": 700, "setecientas": 700,
+    "novecientos": 900, "novecientas": 900}
 
-    shortcut: no cubre «ciento veinte» ni miles; agrégalos si el catálogo o los precios los necesitan.
+
+def _a_digitos(texto: str) -> str:
+    """Cambia los números dichos con palabras por dígitos: «trescientos cincuenta» -> «350».
+
+    shortcut: llega a 999; los miles no se convierten (ningún precio ni pedido de tiendita los necesita).
     """
     def decena(m):
         return str(_DECENAS[m.group(1)] + {**NUMEROS, **_UNIDADES}.get(m.group(2), 0))
-    texto = _DECENA_Y_UNIDAD.sub(decena, texto)
-    return " ".join(str(_SUELTOS[p]) if p in _SUELTOS else p for p in texto.split())
+    palabras = [str(_SUELTOS[p]) if p in _SUELTOS else p for p in _DECENA_Y_UNIDAD.sub(decena, texto).split()]
+    salida = []
+    for p in palabras:  # «trescientos» + «50» -> «350»
+        if salida and salida[-1] in _CIENTOS and p.isdigit() and int(p) < 100:
+            salida.append(str(_CIENTOS[salida.pop()] + int(p)))
+        else:
+            salida.append(p)
+    return " ".join(str(_CIENTOS[p]) if p in _CIENTOS else p for p in salida)
 
 
 # Letras cirílicas y griegas que se ven iguales a las latinas («fіado» con і cirílica).
